@@ -1,0 +1,10 @@
+export { authService } from './auth.service';
+export { auditService } from './audit.service';
+export { attendanceService } from './attendance.service';
+export { timetableService } from './timetable.service';
+export { resultsService } from './results.service';
+export { reexamService } from './reexam.service';
+export { feesService } from './fees.service';
+export { newsService } from './news.service';
+export { profileService } from './profile.service';
+export { fileService } from './file.service';

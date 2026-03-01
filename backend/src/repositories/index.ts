@@ -1,0 +1,10 @@
+export { authRepository } from './auth.repository';
+export { auditRepository } from './audit.repository';
+export { attendanceRepository } from './attendance.repository';
+export { timetableRepository } from './timetable.repository';
+export { resultsRepository } from './results.repository';
+export { reexamRepository } from './reexam.repository';
+export { feesRepository } from './fees.repository';
+export { newsRepository } from './news.repository';
+export { profileRepository } from './profile.repository';
+export { fileRepository } from './file.repository';

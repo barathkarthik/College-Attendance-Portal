@@ -1,0 +1,48 @@
+{
+  "name": "college-dashboard-api",
+  "version": "1.0.0",
+  "description": "College Student Dashboard REST API",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "lint": "eslint src --ext .ts",
+    "db:migrate": "psql $DATABASE_URL -f ../database/schema.sql",
+    "db:migrate:notifications": "psql $DATABASE_URL -f ../database/002_notifications.sql",
+    "db:migrate:fees": "psql $DATABASE_URL -f ../database/003_fees_module.sql",
+    "db:migrate:audit": "psql $DATABASE_URL -f ../database/004_audit_logs.sql",
+    "db:migrate:profile": "psql $DATABASE_URL -f ../database/005_profile.sql",
+    "db:migrate:files": "psql $DATABASE_URL -f ../database/006_file_uploads.sql",
+    "db:migrate:faculty": "psql $DATABASE_URL -f ../database/008_faculty_subjects.sql",
+    "db:migrate:attendance-marks": "psql $DATABASE_URL -f ../database/009_attendance_marks.sql"
+  },
+  "keywords": ["express", "typescript", "api"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "multer": "^1.4.5-lts.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.11.3",
+    "puppeteer": "^21.6.0",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^5.0.2",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.5",
+    "@types/multer": "^1.4.11",
+    "@types/node": "^20.10.0",
+    "@types/pg": "^8.10.9",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.3.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,1365 @@
+openapi: 3.0.3
+info:
+  title: College Student Dashboard API
+  description: REST API for the College Student Dashboard Portal
+  version: 1.0.0
+
+servers:
+  - url: /api/v1
+    description: API base path
+
+tags:
+  - name: Authentication
+  - name: Attendance
+  - name: Timetable
+  - name: Results
+  - name: Re-exam
+  - name: Fees
+  - name: News
+
+paths:
+  # =============================================================================
+  # AUTHENTICATION
+  # =============================================================================
+
+  /auth/first-login:
+    post:
+      tags: [Authentication]
+      summary: First-time login (verify Student ID + Email)
+      description: Verifies student exists, auto-generates password, sends to college email
+      operationId: firstLogin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, email]
+              properties:
+                studentId:
+                  type: string
+                  example: "COE24001"
+                email:
+                  type: string
+                  format: email
+                  example: "coe24001@college.edu"
+      responses:
+        '200':
+          description: Password sent to email
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Password sent to your college email"
+        '400':
+          description: Invalid credentials or already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Student not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Login with Student ID and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, password]
+              properties:
+                studentId:
+                  type: string
+                  example: "COE24001"
+                password:
+                  type: string
+                  format: password
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  token:
+                    type: string
+                    description: JWT access token
+                  refreshToken:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many login attempts (rate limited)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+
+  /auth/forgot-password:
+    post:
+      tags: [Authentication]
+      summary: Request password reset link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId]
+              properties:
+                studentId:
+                  type: string
+                  example: "COE24001"
+      responses:
+        '200':
+          description: Reset link sent to college email
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Reset link sent to your college email"
+        '404':
+          description: Student not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+
+  /auth/reset-password:
+    post:
+      tags: [Authentication]
+      summary: Reset password with token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token:
+                  type: string
+                newPassword:
+                  type: string
+                  format: password
+                  minLength: 8
+      responses:
+        '200':
+          description: Password reset successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+        '400':
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Refresh access token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: New tokens issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  refreshToken:
+                    type: string
+        '401':
+          description: Invalid refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get current authenticated user
+      responses:
+        '200':
+          description: Current user details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+        - bearerAuth: []
+
+  # =============================================================================
+  # ATTENDANCE
+  # =============================================================================
+
+  /attendance:
+    get:
+      tags: [Attendance]
+      summary: Get attendance overview
+      parameters:
+        - name: semesterId
+          in: query
+          schema:
+            type: integer
+        - name: studentId
+          in: query
+          schema:
+            type: string
+          description: Required for Admin role to view specific student
+      responses:
+        '200':
+          description: Attendance list with percentages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AttendanceItem'
+                  overallPercentage:
+                    type: number
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin]
+
+  /attendance/{subjectId}:
+    get:
+      tags: [Attendance]
+      summary: Get attendance for a specific subject
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: studentId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Subject-wise attendance details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AttendanceDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Attendance record not found
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin]
+
+  /attendance:
+    patch:
+      tags: [Attendance]
+      summary: Update attendance (conducted/attended counts)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, subjectId, totalConducted, totalAttended]
+              properties:
+                studentId:
+                  type: string
+                subjectId:
+                  type: integer
+                batchId:
+                  type: integer
+                  nullable: true
+                totalConducted:
+                  type: integer
+                  minimum: 0
+                totalAttended:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Attendance updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/AttendanceItem'
+        '400':
+          description: Validation error (e.g. attended > conducted)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - bearerAuth: []
+      x-roles: [admin]
+
+  # =============================================================================
+  # TIMETABLE
+  # =============================================================================
+
+  /timetable/semester:
+    get:
+      tags: [Timetable]
+      summary: Get semester timetable
+      parameters:
+        - name: semesterId
+          in: query
+          schema:
+            type: integer
+        - name: day
+          in: query
+          schema:
+            type: string
+            enum: [monday, tuesday, wednesday, thursday, friday, saturday]
+      responses:
+        '200':
+          description: Weekly class timetable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TimetableSlot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin]
+
+  /timetable/exam:
+    get:
+      tags: [Timetable]
+      summary: Get exam timetable
+      parameters:
+        - name: semesterId
+          in: query
+          schema:
+            type: integer
+        - name: examType
+          in: query
+          schema:
+            type: string
+            enum: [mid_term_1, mid_term_2, term_end, re_exam]
+      responses:
+        '200':
+          description: Exam schedule
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ExamSlot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin]
+
+  # =============================================================================
+  # RESULTS
+  # =============================================================================
+
+  /results:
+    get:
+      tags: [Results]
+      summary: Get results overview
+      parameters:
+        - name: semesterId
+          in: query
+          schema:
+            type: integer
+        - name: studentId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Results by subject and component
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ResultSubject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin]
+
+  /results/{subjectId}:
+    get:
+      tags: [Results]
+      summary: Get results for a specific subject
+      parameters:
+        - name: subjectId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: studentId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Subject-wise results (Mid1, Mid2, Term End, ICA)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ResultSubject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Results not found
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin]
+
+  /results:
+    patch:
+      tags: [Results]
+      summary: Update results (marks, grade, pass/fail)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId, subjectId, componentId, marksObtained, maximumMarks]
+              properties:
+                studentId:
+                  type: string
+                subjectId:
+                  type: integer
+                componentId:
+                  type: integer
+                marksObtained:
+                  type: number
+                maximumMarks:
+                  type: number
+                grade:
+                  type: string
+                isPass:
+                  type: boolean
+      responses:
+        '200':
+          description: Result updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/ResultItem'
+        '400':
+          description: Validation error
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - bearerAuth: []
+      x-roles: [admin]
+
+  # =============================================================================
+  # RE-EXAM REGISTRATION
+  # =============================================================================
+
+  /reexam/eligibility:
+    get:
+      tags: [Re-exam]
+      summary: Check re-exam eligibility
+      parameters:
+        - name: semesterId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of failed subjects eligible for re-exam
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReexamEligibleSubject'
+                  windowOpen:
+                    type: boolean
+                  windowOpensAt:
+                    type: string
+                    format: date-time
+                  windowClosesAt:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        - bearerAuth: []
+      x-roles: [student]
+
+  /reexam/register:
+    post:
+      tags: [Re-exam]
+      summary: Register for re-exam (initiate flow)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subjectId, semesterId]
+              properties:
+                subjectId:
+                  type: integer
+                semesterId:
+                  type: integer
+      responses:
+        '200':
+          description: Confirmation sent to email
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                    example: "Confirmation sent to your college email"
+                  registrationId:
+                    type: integer
+        '400':
+          description: Not eligible or window closed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Already registered for this subject
+      security:
+        - bearerAuth: []
+      x-roles: [student]
+
+  /reexam/confirm:
+    post:
+      tags: [Re-exam]
+      summary: Confirm registration and create payment order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [registrationId]
+              properties:
+                registrationId:
+                  type: integer
+      responses:
+        '200':
+          description: Payment order created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  orderId:
+                    type: string
+                    description: Razorpay order ID
+                  amount:
+                    type: number
+                  currency:
+                    type: string
+                    example: "INR"
+                  keyId:
+                    type: string
+                    description: Razorpay key for frontend
+        '400':
+          description: Invalid confirmation or already paid
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        - bearerAuth: []
+      x-roles: [student]
+
+  /reexam/verify-payment:
+    post:
+      tags: [Re-exam]
+      summary: Verify payment and complete registration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [registrationId, razorpayPaymentId, razorpayOrderId, razorpaySignature]
+              properties:
+                registrationId:
+                  type: integer
+                razorpayPaymentId:
+                  type: string
+                razorpayOrderId:
+                  type: string
+                razorpaySignature:
+                  type: string
+      responses:
+        '200':
+          description: Payment verified, registration complete
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  paymentId:
+                    type: integer
+                  receiptUrl:
+                    type: string
+                  status:
+                    type: string
+                    example: "paid"
+        '400':
+          description: Payment verification failed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        - bearerAuth: []
+      x-roles: [student]
+
+  /reexam/status:
+    get:
+      tags: [Re-exam]
+      summary: Get re-exam registration status
+      parameters:
+        - name: semesterId
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Registration status per subject
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReexamStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        - bearerAuth: []
+      x-roles: [student]
+
+  /reexam/webhook/payment:
+    post:
+      tags: [Re-exam]
+      summary: Razorpay payment webhook
+      description: Called by Razorpay on payment success/failure. No auth; verify signature.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Webhook processed
+        '400':
+          description: Invalid signature
+      security: []
+      x-roles: []
+
+  # =============================================================================
+  # FEES
+  # =============================================================================
+
+  /fees:
+    get:
+      tags: [Fees]
+      summary: Get payment/fee history
+      parameters:
+        - name: semesterId
+          in: query
+          schema:
+            type: integer
+        - name: studentId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of payments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin, accounts]
+
+  /fees/{paymentId}/receipt:
+    get:
+      tags: [Fees]
+      summary: Get or download fee receipt
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [json, pdf]
+            default: json
+      responses:
+        '200':
+          description: Receipt data or PDF URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                  receiptUrl:
+                    type: string
+                    description: URL for PDF download
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Payment not found
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin, accounts]
+
+  /fees/verify:
+    post:
+      tags: [Fees]
+      summary: Verify payment (Accounts Dept)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paymentId, status]
+              properties:
+                paymentId:
+                  type: integer
+                status:
+                  type: string
+                  enum: [completed, failed, refunded]
+                receiptUrl:
+                  type: string
+      responses:
+        '200':
+          description: Payment verified
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - bearerAuth: []
+      x-roles: [accounts]
+
+  # =============================================================================
+  # NEWS
+  # =============================================================================
+
+  /news:
+    get:
+      tags: [News]
+      summary: Get news feed
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum: [fee_reminder, event, exam_date, timetable, general]
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum: [low, normal, high, urgent]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Chronological news feed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NewsItem'
+                  total:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin]
+
+  /news/{newsId}:
+    get:
+      tags: [News]
+      summary: Get single news item
+      parameters:
+        - name: newsId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: News item details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/NewsItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: News not found
+      security:
+        - bearerAuth: []
+      x-roles: [student, admin]
+
+  /news:
+    post:
+      tags: [News]
+      summary: Create news/announcement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                category:
+                  type: string
+                  enum: [fee_reminder, event, exam_date, timetable, general]
+                  default: general
+                priority:
+                  type: string
+                  enum: [low, normal, high, urgent]
+                  default: normal
+                isPublished:
+                  type: boolean
+                  default: false
+                expiresAt:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: News created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/NewsItem'
+        '400':
+          description: Validation error
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      security:
+        - bearerAuth: []
+      x-roles: [admin]
+
+  /news/{newsId}:
+    patch:
+      tags: [News]
+      summary: Update news
+      parameters:
+        - name: newsId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                category:
+                  type: string
+                  enum: [fee_reminder, event, exam_date, timetable, general]
+                priority:
+                  type: string
+                  enum: [low, normal, high, urgent]
+                isPublished:
+                  type: boolean
+                expiresAt:
+                  type: string
+                  format: date-time
+      responses:
+        '200':
+          description: News updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/NewsItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: News not found
+      security:
+        - bearerAuth: []
+      x-roles: [admin]
+
+  /news/{newsId}:
+    delete:
+      tags: [News]
+      summary: Delete news
+      parameters:
+        - name: newsId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: News deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: News not found
+      security:
+        - bearerAuth: []
+      x-roles: [admin]
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+        code:
+          type: string
+        statusCode:
+          type: integer
+
+    User:
+      type: object
+      properties:
+        studentId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [student, admin, accounts]
+        semester:
+          type: object
+        branch:
+          type: object
+
+    AttendanceItem:
+      type: object
+      properties:
+        subjectId:
+          type: integer
+        subjectName:
+          type: string
+        totalConducted:
+          type: integer
+        totalAttended:
+          type: integer
+        totalMissed:
+          type: integer
+        attendancePercentage:
+          type: number
+        statusColor:
+          type: string
+          enum: [red, yellow, green]
+        canMissCount:
+          type: integer
+
+    AttendanceDetail:
+      allOf:
+        - $ref: '#/components/schemas/AttendanceItem'
+        - type: object
+          properties:
+            attendanceThreshold:
+              type: number
+
+    TimetableSlot:
+      type: object
+      properties:
+        subjectId:
+          type: integer
+        subjectName:
+          type: string
+        subjectCode:
+          type: string
+        batchName:
+          type: string
+          nullable: true
+        dayOfWeek:
+          type: string
+        startTime:
+          type: string
+          format: time
+        endTime:
+          type: string
+          format: time
+        roomCode:
+          type: string
+        facultyName:
+          type: string
+
+    ExamSlot:
+      type: object
+      properties:
+        subjectId:
+          type: integer
+        subjectName:
+          type: string
+        subjectCode:
+          type: string
+        examType:
+          type: string
+          enum: [mid_term_1, mid_term_2, term_end, re_exam]
+        examDate:
+          type: string
+          format: date
+        startTime:
+          type: string
+        durationMinutes:
+          type: integer
+        venue:
+          type: string
+        instructions:
+          type: string
+
+    ResultItem:
+      type: object
+      properties:
+        componentId:
+          type: integer
+        componentName:
+          type: string
+        marksObtained:
+          type: number
+        maximumMarks:
+          type: number
+        grade:
+          type: string
+        isPass:
+          type: boolean
+
+    ResultSubject:
+      type: object
+      properties:
+        subjectId:
+          type: integer
+        subjectName:
+          type: string
+        subjectCode:
+          type: string
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultItem'
+        overallPass:
+          type: boolean
+
+    ReexamEligibleSubject:
+      type: object
+      properties:
+        subjectId:
+          type: integer
+        subjectName:
+          type: string
+        subjectCode:
+          type: string
+        semesterId:
+          type: integer
+        hasFailed:
+          type: boolean
+
+    ReexamStatus:
+      type: object
+      properties:
+        registrationId:
+          type: integer
+        subjectId:
+          type: integer
+        subjectName:
+          type: string
+        status:
+          type: string
+          enum: [eligible, pending_confirmation, payment_pending, paid, rejected, expired]
+        paymentId:
+          type: integer
+          nullable: true
+        registeredAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    Payment:
+      type: object
+      properties:
+        paymentId:
+          type: integer
+        semesterId:
+          type: integer
+        semesterLabel:
+          type: string
+        feeType:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        paymentStatus:
+          type: string
+          enum: [pending, processing, completed, failed, refunded]
+        paymentDate:
+          type: string
+          format: date-time
+          nullable: true
+        receiptUrl:
+          type: string
+          nullable: true
+
+    Receipt:
+      type: object
+      properties:
+        paymentId:
+          type: integer
+        studentName:
+          type: string
+        studentId:
+          type: string
+        amount:
+          type: number
+        feeType:
+          type: string
+        paymentDate:
+          type: string
+        transactionId:
+          type: string
+        receiptUrl:
+          type: string
+
+    NewsItem:
+      type: object
+      properties:
+        newsId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        priority:
+          type: string
+        isPublished:
+          type: boolean
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
