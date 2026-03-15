@@ -1,4 +1,4 @@
-# REST API Contracts - College Student Dashboard
+# REST API Contracts — College ERP Dashboard
 
 **Base URL:** `/api/v1`  
 **Auth:** Bearer JWT (except where noted)
@@ -431,10 +431,10 @@
 
 | Method | Route | Auth | Roles | Status Codes |
 |--------|-------|------|-------|--------------|
-| GET | `/news` | Yes | student, admin | 200, 401 |
-| GET | `/news/:newsId` | Yes | student, admin | 200, 401, 404 |
-| POST | `/news` | Yes | admin | 201, 400, 401, 403 |
-| PATCH | `/news/:newsId` | Yes | admin | 200, 401, 403, 404 |
+| GET | `/news` | Yes | student, admin, teacher, faculty | 200, 401 |
+| GET | `/news/:newsId` | Yes | student, admin, teacher, faculty | 200, 401, 404 |
+| POST | `/news` | Yes | admin, teacher, faculty | 201, 400, 401, 403 |
+| PATCH | `/news/:newsId` | Yes | admin, teacher, faculty | 200, 401, 403, 404 |
 | DELETE | `/news/:newsId` | Yes | admin | 204, 401, 403, 404 |
 
 ### Request/Response
@@ -512,6 +512,185 @@
 
 ---
 
+---
+
+## 8. Admin — Student & Faculty Management
+
+| Method | Route | Auth | Roles | Status Codes |
+|--------|-------|------|-------|--------------|
+| GET | `/admin/students` | Yes | admin, accounts | 200, 401, 403 |
+| POST | `/admin/students` | Yes | admin | 201, 400, 401, 403 |
+| PATCH | `/admin/students/:studentId` | Yes | admin | 200, 400, 401, 403 |
+| DELETE | `/admin/students/:studentId` | Yes | admin | 200, 401, 403 |
+| GET | `/admin/faculty` | Yes | admin, accounts | 200, 401, 403 |
+| POST | `/admin/faculty` | Yes | admin | 201, 400, 401, 403 |
+| PATCH | `/admin/faculty/:facultyId` | Yes | admin | 200, 400, 401, 403 |
+| DELETE | `/admin/faculty/:facultyId` | Yes | admin | 200, 401, 403 |
+
+### Request/Response
+
+**GET `/admin/students`**
+```json
+// Query: ?search=Barath&page=1&limit=20
+
+// Response 200
+{
+  "data": [
+    {
+      "student_id": "AIML23001",
+      "name": "Barath Kumar",
+      "email": "barath@college.edu",
+      "contact_number": null,
+      "branch_name": "BTech AI/ML",
+      "semester_number": 4,
+      "year_label": "2024-25"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 20, "total": 115 }
+}
+```
+
+**POST `/admin/students`**
+```json
+// Request
+{
+  "studentId": "AIML25001",
+  "name": "New Student",
+  "email": "new@college.edu",
+  "branchId": 1,
+  "semesterId": 42,
+  "academicYearId": 2,
+  "contactNumber": "9876543210"
+}
+
+// Response 201
+{ "success": true }
+```
+
+**PATCH `/admin/students/:studentId`**
+```json
+// Request (partial — only provided fields updated)
+{ "contactNumber": "9876543210", "semesterId": 43 }
+
+// Response 200
+{ "success": true }
+```
+
+**DELETE `/admin/students/:studentId`**
+```json
+// Response 200
+{ "success": true }
+```
+
+**GET `/admin/faculty`**
+```json
+// Query: ?search=Prof&page=1&limit=20
+
+// Response 200
+{
+  "data": [
+    {
+      "faculty_id": 1,
+      "employee_id": "EMP001",
+      "name": "Prof. Sharma",
+      "email": "sharma@college.edu",
+      "contact_number": "9876543210",
+      "designation": "Associate Professor",
+      "department": "Computer Engineering"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 20, "total": 19 }
+}
+```
+
+**POST `/admin/faculty`**
+```json
+// Request
+{
+  "employeeId": "EMP020",
+  "name": "Dr. New Faculty",
+  "email": "new@college.edu",
+  "contactNumber": "9876543210",
+  "designation": "Assistant Professor",
+  "department": "AI/ML"
+}
+
+// Response 201
+{ "success": true }
+```
+
+---
+
+## 9. Admin — Dashboard & Analytics
+
+| Method | Route | Auth | Roles | Status Codes |
+|--------|-------|------|-------|--------------|
+| GET | `/admin/dashboard-stats` | Yes | admin, accounts | 200, 401, 403 |
+| GET | `/admin/analytics` | Yes | admin, accounts | 200, 400, 401, 403 |
+| GET | `/admin/audit-logs` | Yes | admin, accounts | 200, 401, 403 |
+| GET | `/admin/export/attendance` | Yes | admin, accounts | 200, 401, 403 |
+| GET | `/admin/export/fees` | Yes | admin, accounts | 200, 401, 403 |
+| GET | `/admin/export/results` | Yes | admin, accounts | 200, 401, 403 |
+| GET | `/admin/export/reexam` | Yes | admin, accounts | 200, 401, 403 |
+
+**GET `/admin/dashboard-stats`**
+```json
+// Response 200
+{
+  "data": {
+    "totalStudents": 115,
+    "attendanceDefaulters": 12,
+    "pendingFees": 34,
+    "reExamRegistrations": 8,
+    "currentAcademicYear": "2024-25",
+    "currentSemester": "Sem 4"
+  }
+}
+```
+
+**GET `/admin/analytics`**
+```json
+// Query: ?semesterId=42
+
+// Response 200
+{
+  "data": {
+    "attendance": { "below75": 12, "between75and85": 45, "above85": 58 },
+    "fees": { "paid": 89, "pending": 26 },
+    "reExam": { "registrations": 8 },
+    "results": {
+      "pass": 98,
+      "fail": 17,
+      "gradeDistribution": { "O": 22, "A+": 31, "A": 28, "B+": 17, "F": 17 }
+    }
+  }
+}
+```
+
+**GET `/admin/audit-logs`**
+```json
+// Query: ?page=1&limit=20&entityType=results
+
+// Response 200
+{
+  "data": [
+    {
+      "id": 1,
+      "actorId": "admin",
+      "actorRole": "admin",
+      "action": "UPDATE",
+      "entityType": "results",
+      "entityId": "AIML23001",
+      "metadata": { "old_marks": 40, "new_marks": 45 },
+      "createdAt": "2026-03-15T10:30:00Z"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 20, "total": 42 }
+}
+```
+
+---
+
 ## Common Error Response
 
 ```json
@@ -523,10 +702,21 @@
 }
 ```
 
+---
+
 ## Role Summary
 
 | Role | Access |
 |------|--------|
-| **student** | Own data only: attendance, results, timetable, fees, news (read); re-exam (full) |
-| **admin** | All student data; attendance/results write; news CRUD |
-| **accounts** | Fees verify; view payments/receipts |
+| **student** | Own data only — attendance, results, timetable, fees, news (read); re-exam (full); profile |
+| **faculty / teacher** | Read all academic data; write attendance + results; post/edit news; view subjects |
+| **admin** | Full access — all of the above plus student/faculty management, analytics, audit logs, fee assignment |
+| **accounts** | Fee operations — verify payments, view receipts, export fee reports |
+
+---
+
+## Timetable Notes
+
+The timetable endpoints (`/timetable/semester`, `/timetable/exam`) return only entries for subjects the authenticated student is enrolled in (`subject_enrollments` table). If no timetable data has been entered for a semester, the response returns `{ "data": [] }`.
+
+To populate timetable data, insert directly into `semester_timetable` and `exam_timetable` tables via pgAdmin or psql.

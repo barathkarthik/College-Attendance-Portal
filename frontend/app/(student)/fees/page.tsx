@@ -20,6 +20,7 @@ import {
   getFileUrl,
   type StudentFee,
 } from "@/lib/api";
+import { useToast } from "@/components/toast";
 
 const statusConfig = {
   paid: {
@@ -65,6 +66,7 @@ function StatusBadge({ status }: { status: "pending" | "paid" | "overdue" }) {
 }
 
 export default function FeesPage() {
+  const toast = useToast();
   const [fees, setFees] = useState<StudentFee[]>([]);
   const [history, setHistory] = useState<StudentFee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,9 +104,10 @@ export default function FeesPage() {
         paymentMethod: "online",
         transactionId: `TXN-${Date.now()}`,
       });
+      toast.success("Payment recorded successfully.");
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Payment failed");
+      toast.error(e instanceof Error ? e.message : "Payment failed");
     } finally {
       setPayingId(null);
     }
@@ -137,7 +140,7 @@ export default function FeesPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to download receipt");
+      toast.error(e instanceof Error ? e.message : "Failed to download receipt");
     }
   };
 

@@ -629,3 +629,113 @@ export async function downloadExport(
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// --- Timetable API ---
+
+export interface SemesterTimetableItem {
+  timetableId: number;
+  subjectId: number;
+  subjectName: string;
+  subjectCode: string;
+  facultyName: string;
+  batchName: string | null;
+  roomNumber: string | null;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface ExamTimetableItem {
+  examId: number;
+  subjectId: number;
+  subjectName: string;
+  subjectCode: string;
+  examType: string;
+  examDate: string;
+  startTime: string;
+  durationMinutes: number;
+  venue: string;
+  instructions: string | null;
+}
+
+export async function fetchSemesterTimetable(semesterId?: number): Promise<{ data: SemesterTimetableItem[] }> {
+  const q = semesterId ? `?semesterId=${semesterId}` : '';
+  return apiFetch(`${API_BASE}/api/v1/timetable/semester${q}`);
+}
+
+export async function fetchExamTimetable(semesterId?: number): Promise<{ data: ExamTimetableItem[] }> {
+  const q = semesterId ? `?semesterId=${semesterId}` : '';
+  return apiFetch(`${API_BASE}/api/v1/timetable/exam${q}`);
+}
+
+// --- News Create (faculty/admin) ---
+
+export async function createNews(body: {
+  title: string;
+  description: string;
+  category?: string;
+  priority?: string;
+  expiresAt?: string | null;
+}): Promise<{ data: NewsItem }> {
+  return apiFetch(`${API_BASE}/api/v1/news`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+// --- Admin Students API ---
+
+export interface AdminStudent {
+  student_id: string;
+  name: string;
+  email: string;
+  contact_number: string | null;
+  branch_name: string | null;
+  semester_number: number | null;
+  year_label: string | null;
+}
+
+export async function fetchAdminStudents(params?: { search?: string; page?: number; limit?: number }): Promise<{
+  data: AdminStudent[];
+  pagination: { page: number; limit: number; total: number };
+}> {
+  const q = new URLSearchParams();
+  if (params?.search) q.set('search', params.search);
+  if (params?.page) q.set('page', String(params.page));
+  if (params?.limit) q.set('limit', String(params.limit));
+  const suffix = q.toString() ? `?${q.toString()}` : '';
+  return apiFetch(`${API_BASE}/api/v1/admin/students${suffix}`);
+}
+
+export async function deleteAdminStudent(studentId: string): Promise<{ success: boolean }> {
+  return apiFetch(`${API_BASE}/api/v1/admin/students/${encodeURIComponent(studentId)}`, { method: 'DELETE' });
+}
+
+// --- Admin Faculty API ---
+
+export interface AdminFaculty {
+  faculty_id: number;
+  employee_id: string;
+  name: string;
+  email: string;
+  contact_number: string | null;
+  designation: string | null;
+  department: string | null;
+}
+
+export async function fetchAdminFaculty(params?: { search?: string; page?: number; limit?: number }): Promise<{
+  data: AdminFaculty[];
+  pagination: { page: number; limit: number; total: number };
+}> {
+  const q = new URLSearchParams();
+  if (params?.search) q.set('search', params.search);
+  if (params?.page) q.set('page', String(params.page));
+  if (params?.limit) q.set('limit', String(params.limit));
+  const suffix = q.toString() ? `?${q.toString()}` : '';
+  return apiFetch(`${API_BASE}/api/v1/admin/faculty${suffix}`);
+}
+
+export async function deleteAdminFaculty(facultyId: number): Promise<{ success: boolean }> {
+  return apiFetch(`${API_BASE}/api/v1/admin/faculty/${facultyId}`, { method: 'DELETE' });
+}

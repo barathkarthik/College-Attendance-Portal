@@ -1,5 +1,6 @@
 import "./globals.css";
 import { Manrope } from "next/font/google";
+import { ToastProvider } from "@/components/toast";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -15,7 +16,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${manrope.className} antialiased bg-white text-gray-900`}>
-        {children}
+        <ToastProvider>
+          {children}
+        </ToastProvider>
       </body>
     </html>
   );

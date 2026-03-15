@@ -9,6 +9,11 @@ import {
   type Semester,
 } from "@/lib/api";
 import { Download } from "lucide-react";
+import { useToast } from "@/components/toast";
+
+function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`animate-pulse rounded bg-gray-200 ${className}`} />;
+}
 
 const ACCENT = "#E50914";
 
@@ -107,6 +112,7 @@ function BarChart({
 }
 
 export default function AdminAnalyticsPage() {
+  const toast = useToast();
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [semesterId, setSemesterId] = useState<number | "">("");
   const [data, setData] = useState<AnalyticsData | null>(null);
@@ -171,8 +177,9 @@ export default function AdminAnalyticsPage() {
         type,
         typeof semesterId === "number" ? semesterId : undefined
       );
+      toast.success(`${type.charAt(0).toUpperCase() + type.slice(1)} export downloaded.`);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Export failed");
+      toast.error(e instanceof Error ? e.message : "Export failed");
     } finally {
       setExporting(null);
     }
@@ -214,8 +221,25 @@ export default function AdminAnalyticsPage() {
       )}
 
       {loading && (
-        <div className="flex min-h-[40vh] items-center justify-center">
-          <p className="text-sm text-gray-500">Loading analytics...</p>
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="rounded-lg border border-gray-200 bg-white p-5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="mt-3 h-8 w-16" />
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2">
+            {[1, 2].map((i) => (
+              <div key={i} className="rounded-lg border border-gray-200 bg-white p-6">
+                <Skeleton className="h-4 w-40" />
+                <div className="mt-4 flex justify-center">
+                  <Skeleton className="h-48 w-48 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
